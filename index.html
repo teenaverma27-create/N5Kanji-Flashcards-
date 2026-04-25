@@ -1,0 +1,2817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>漢字 Kanji Flash Cards</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a0a00;
+    --paper: #fdf6e3;
+    --paper2: #f5e6c8;
+    --red: #c0392b;
+    --gold: #c8960c;
+    --gold-light: #f0c040;
+    --teal: #1a6b5a;
+    --teal-light: #2eb89a;
+    --indigo: #2c3e7a;
+    --sakura: #e8a0b0;
+    --sakura-dark: #c05070;
+    --again-col: #c0392b;
+    --good-col: #1a6b5a;
+    --easy-col: #2c3e7a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Washi paper texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      radial-gradient(ellipse at 20% 50%, rgba(200,150,12,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(192,57,43,0.05) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* Falling petals */
+  .petals-container { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  .petal {
+    position: absolute; top: -30px;
+    width: 14px; height: 10px;
+    background: radial-gradient(ellipse, #f4a0b8 30%, #e06080 100%);
+    border-radius: 50% 0 50% 0;
+    opacity: 0;
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    0%   { transform: translateY(0) rotate(0deg) translateX(0); opacity: 0; }
+    5%   { opacity: 0.7; }
+    95%  { opacity: 0.5; }
+    100% { transform: translateY(110vh) rotate(720deg) translateX(80px); opacity: 0; }
+  }
+
+  /* Decorative corners */
+  .corner {
+    position: fixed; width: 80px; height: 80px;
+    border-color: var(--gold); border-style: solid; opacity: 0.4; z-index: 2;
+  }
+  .corner-tl { top: 12px; left: 12px; border-width: 3px 0 0 3px; }
+  .corner-tr { top: 12px; right: 12px; border-width: 3px 3px 0 0; }
+  .corner-bl { bottom: 12px; left: 12px; border-width: 0 0 3px 3px; }
+  .corner-br { bottom: 12px; right: 12px; border-width: 0 3px 3px 0; }
+
+  /* Header */
+  .header {
+    text-align: center; padding: 2rem 1rem 1rem;
+    position: relative; z-index: 10;
+  }
+  .header-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 2.2rem; font-weight: 900;
+    color: var(--red);
+    text-shadow: 2px 2px 0 rgba(192,57,43,0.15);
+    letter-spacing: 0.1em;
+  }
+  .header-sub {
+    font-size: 0.85rem; color: var(--gold);
+    letter-spacing: 0.2em; margin-top: 4px;
+    text-transform: uppercase;
+  }
+  .header-divider {
+    width: 200px; height: 2px; margin: 0.8rem auto 0;
+    background: linear-gradient(90deg, transparent, var(--gold), var(--red), var(--gold), transparent);
+  }
+
+  /* Main container */
+  .app {
+    max-width: 540px; margin: 0 auto;
+    padding: 1rem 1.5rem 3rem;
+    position: relative; z-index: 10;
+  }
+
+  /* Progress */
+  .progress-wrap { margin-bottom: 1rem; }
+  .progress-label {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: var(--gold); margin-bottom: 5px;
+    letter-spacing: 0.05em;
+  }
+  .progress-track {
+    height: 8px; background: var(--paper2);
+    border-radius: 99px; overflow: hidden;
+    border: 1px solid rgba(200,150,12,0.3);
+  }
+  .progress-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--teal), var(--gold-light));
+    transition: width 0.5s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* Stats row */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 8px; margin-bottom: 1.5rem;
+  }
+  .stat-box {
+    background: var(--paper2);
+    border: 1px solid rgba(200,150,12,0.3);
+    border-radius: 8px; padding: 8px 4px;
+    text-align: center;
+  }
+  .stat-num { font-size: 22px; font-weight: 700; font-family: 'Noto Serif JP', serif; }
+  .stat-lbl { font-size: 10px; color: #7a5a30; letter-spacing: 0.05em; margin-top: 1px; }
+
+  /* Scene / card flip */
+  .scene {
+    perspective: 1200px; height: 360px;
+    margin-bottom: 1.2rem; cursor: pointer;
+    position: relative;
+  }
+  .card {
+    width: 100%; height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.6s cubic-bezier(.4,0,.2,1);
+    position: relative;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+  .card.shake {
+    animation: shake 0.4s ease;
+  }
+  @keyframes shake {
+    0%,100% { transform: rotateY(180deg) translateX(0); }
+    25% { transform: rotateY(180deg) translateX(-8px); }
+    75% { transform: rotateY(180deg) translateX(8px); }
+  }
+
+  .face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    border-radius: 16px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 1.5rem;
+    overflow: hidden;
+  }
+
+  /* Front face */
+  .face-front {
+    background: var(--paper);
+    border: 2px solid rgba(200,150,12,0.5);
+    box-shadow: inset 0 0 40px rgba(200,150,12,0.08), 0 8px 32px rgba(26,10,0,0.12);
+  }
+  .face-front::before {
+    content: ''; position: absolute; inset: 8px;
+    border: 1px solid rgba(200,150,12,0.25);
+    border-radius: 10px; pointer-events: none;
+  }
+
+  .face-back {
+    background: linear-gradient(145deg, #1a3a2a, #0e2218);
+    border: 2px solid var(--teal-light);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 0 60px rgba(46,184,154,0.05);
+    transform: rotateY(180deg);
+  }
+  .face-back::before {
+    content: ''; position: absolute; inset: 8px;
+    border: 1px solid rgba(46,184,154,0.2);
+    border-radius: 10px; pointer-events: none;
+  }
+
+  /* Hanko stamp decoration */
+  .hanko {
+    position: absolute; top: 12px; left: 14px;
+    width: 38px; height: 38px; border-radius: 6px;
+    border: 2px solid var(--red); opacity: 0.6;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 11px; color: var(--red); font-weight: 700;
+    letter-spacing: 0.05em; line-height: 1.3;
+    text-align: center;
+  }
+
+  .card-num {
+    position: absolute; top: 14px; right: 16px;
+    font-size: 11px; color: var(--gold); letter-spacing: 0.05em;
+  }
+
+  .kanji-display {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 110px; font-weight: 900;
+    color: var(--ink); line-height: 1;
+    text-shadow: 3px 3px 0 rgba(26,10,0,0.1);
+    transition: transform 0.15s;
+    user-select: none;
+  }
+  .kanji-display:hover { transform: scale(1.04); }
+
+  .tap-hint {
+    font-size: 12px; color: var(--gold);
+    margin-top: 1rem; letter-spacing: 0.15em;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 0.6; } 50% { opacity: 1; } }
+
+  .sound-btn {
+    position: absolute; bottom: 14px; right: 14px;
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 1.5px solid rgba(200,150,12,0.4);
+    background: rgba(200,150,12,0.1);
+    cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, transform 0.15s;
+    color: var(--gold);
+  }
+  .sound-btn:hover { background: rgba(200,150,12,0.25); transform: scale(1.1); }
+  .sound-btn.speaking { animation: ring 0.4s ease; }
+  @keyframes ring { 0%,100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+
+  /* Back face content */
+  .back-meaning {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 24px; font-weight: 700;
+    color: #e8f5f0; text-align: center; margin-bottom: 6px;
+  }
+  .back-kanji-small {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 36px; font-weight: 900;
+    color: var(--teal-light); margin-bottom: 10px;
+  }
+  .divider-line {
+    width: 60px; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--teal-light), transparent);
+    margin: 8px auto;
+  }
+  .readings-wrap { text-align: center; margin-bottom: 8px; }
+  .reading-badge {
+    display: inline-block; margin: 3px;
+    padding: 3px 10px; border-radius: 99px;
+    font-size: 13px;
+    background: rgba(46,184,154,0.15);
+    border: 1px solid rgba(46,184,154,0.4);
+    color: #9ae8d8;
+  }
+  .examples-list { width: 100%; margin-top: 6px; }
+  .ex-row {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(46,184,154,0.12);
+  }
+  .ex-row:last-child { border-bottom: none; }
+  .ex-jp { font-size: 14px; color: #c8f0e0; min-width: 130px; font-family: 'Noto Serif JP', serif; }
+  .ex-en { font-size: 12px; color: rgba(200,240,224,0.55); }
+
+  /* Action buttons */
+  .actions { display: flex; gap: 10px; margin-bottom: 10px; }
+  .rate-btn {
+    flex: 1; padding: 0.7rem 0.4rem;
+    border-radius: 10px; cursor: pointer;
+    font-size: 13px; font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 700; letter-spacing: 0.05em;
+    border: 2px solid; transition: all 0.15s;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .rate-btn span { font-size: 9px; font-weight: 400; opacity: 0.8; }
+  .btn-again { color: var(--again-col); border-color: var(--again-col); background: rgba(192,57,43,0.08); }
+  .btn-again:hover { background: rgba(192,57,43,0.18); transform: translateY(-2px); }
+  .btn-good  { color: var(--good-col);  border-color: var(--good-col);  background: rgba(26,107,90,0.08); }
+  .btn-good:hover  { background: rgba(26,107,90,0.18);  transform: translateY(-2px); }
+  .btn-easy  { color: var(--easy-col);  border-color: var(--easy-col);  background: rgba(44,62,122,0.08); }
+  .btn-easy:hover  { background: rgba(44,62,122,0.18);  transform: translateY(-2px); }
+  .rate-btn:active { transform: scale(0.96) !important; }
+
+  /* Nav */
+  .nav { display: flex; gap: 8px; margin-bottom: 8px; }
+  .nav-btn {
+    flex: 1; padding: 0.55rem;
+    background: transparent; border: 1px solid rgba(200,150,12,0.35);
+    border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-family: 'Noto Sans JP', sans-serif;
+    color: var(--gold); transition: background 0.15s;
+    letter-spacing: 0.05em;
+  }
+  .nav-btn:hover { background: rgba(200,150,12,0.1); }
+
+  .shuffle-btn {
+    width: 100%; padding: 0.55rem;
+    background: transparent; border: 1px solid rgba(200,150,12,0.35);
+    border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-family: 'Noto Sans JP', sans-serif;
+    color: var(--gold); transition: background 0.15s;
+    letter-spacing: 0.05em; margin-top: 6px;
+  }
+  .shuffle-btn:hover { background: rgba(200,150,12,0.1); }
+
+  /* Done screen */
+  .done-screen {
+    text-align: center; padding: 3rem 1rem;
+    background: var(--paper2); border-radius: 16px;
+    border: 2px solid rgba(200,150,12,0.4);
+    position: relative; overflow: hidden;
+  }
+  .done-screen::before {
+    content: ''; position: absolute; inset: 8px;
+    border: 1px solid rgba(200,150,12,0.2); border-radius: 10px; pointer-events: none;
+  }
+  .done-kanji { font-family: 'Noto Serif JP', serif; font-size: 72px; color: var(--red); margin-bottom: 12px; }
+  .done-title { font-family: 'Noto Serif JP', serif; font-size: 22px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .done-sub { font-size: 14px; color: #7a5a30; margin-bottom: 1.5rem; line-height: 1.8; }
+  .restart-btn {
+    padding: 0.7rem 2rem; border-radius: 10px;
+    border: 2px solid var(--red); background: transparent;
+    color: var(--red); font-size: 15px; font-weight: 700;
+    font-family: 'Noto Serif JP', serif; cursor: pointer;
+    letter-spacing: 0.1em; transition: all 0.15s;
+  }
+  .restart-btn:hover { background: rgba(192,57,43,0.1); transform: scale(1.04); }
+
+  /* Confetti burst (done screen) */
+  @keyframes confetti-fall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(200px) rotate(360deg); opacity: 0; }
+  }
+
+  /* Tooltip for sound unavailable */
+  .sound-note {
+    font-size: 11px; color: var(--gold); text-align: center;
+    margin-top: 6px; opacity: 0.7; letter-spacing: 0.04em;
+  }
+
+  @media (max-width: 400px) {
+    .kanji-display { font-size: 80px; }
+    .scene { height: 320px; }
+    .back-meaning { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="petals-container" id="petals"></div>
+<div class="corner corner-tl"></div>
+<div class="corner corner-tr"></div>
+<div class="corner corner-bl"></div>
+<div class="corner corner-br"></div>
+
+<header class="header">
+  <div class="header-title">漢字フラッシュカード</div>
+  <div class="header-sub">Kanji Flash Cards · Japanese Study</div>
+  <div class="header-divider"></div>
+</header>
+
+<main class="app" id="app"></main>
+
+<script>
+const CARDS = [
+  {
+    "kanji": "日",
+    "meaning": "Day / Sun",
+    "readings": [
+      "ひ (hi)",
+      "ニチ (nichi)"
+    ],
+    "examples": [
+      {
+        "jp": "日本（にほん）",
+        "en": "Japan"
+      },
+      {
+        "jp": "日曜日（にちようび）",
+        "en": "Sunday"
+      }
+    ]
+  },
+  {
+    "kanji": "一",
+    "meaning": "One",
+    "readings": [
+      "いち (ichi)"
+    ],
+    "examples": [
+      {
+        "jp": "一人（ひとり）",
+        "en": "One person"
+      },
+      {
+        "jp": "一日（いちにち）",
+        "en": "One day"
+      }
+    ]
+  },
+  {
+    "kanji": "二",
+    "meaning": "Two",
+    "readings": [
+      "に (ni)"
+    ],
+    "examples": [
+      {
+        "jp": "二人（ふたり）",
+        "en": "Two people"
+      },
+      {
+        "jp": "二日（ふつか）",
+        "en": "Second day"
+      }
+    ]
+  },
+  {
+    "kanji": "三",
+    "meaning": "Three",
+    "readings": [
+      "さん (san)"
+    ],
+    "examples": [
+      {
+        "jp": "三人（さんにん）",
+        "en": "Three people"
+      },
+      {
+        "jp": "三月（さんがつ）",
+        "en": "March"
+      }
+    ]
+  },
+  {
+    "kanji": "四",
+    "meaning": "Four",
+    "readings": [
+      "よん (yon)",
+      "し (shi)"
+    ],
+    "examples": [
+      {
+        "jp": "四人（よにん）",
+        "en": "Four people"
+      },
+      {
+        "jp": "四月（しがつ）",
+        "en": "April"
+      }
+    ]
+  },
+  {
+    "kanji": "五",
+    "meaning": "Five",
+    "readings": [
+      "ご (go)"
+    ],
+    "examples": [
+      {
+        "jp": "五日（いつか）",
+        "en": "Fifth day"
+      },
+      {
+        "jp": "五人（ごにん）",
+        "en": "Five people"
+      }
+    ]
+  },
+  {
+    "kanji": "六",
+    "meaning": "Six",
+    "readings": [
+      "ろく (roku)"
+    ],
+    "examples": [
+      {
+        "jp": "六日（むいか）",
+        "en": "Sixth day"
+      },
+      {
+        "jp": "六時（ろくじ）",
+        "en": "Six o’clock"
+      }
+    ]
+  },
+  {
+    "kanji": "七",
+    "meaning": "Seven",
+    "readings": [
+      "なな (nana)",
+      "しち (shichi)"
+    ],
+    "examples": [
+      {
+        "jp": "七日（なのか）",
+        "en": "Seventh day"
+      },
+      {
+        "jp": "七人（しちにん）",
+        "en": "Seven people"
+      }
+    ]
+  },
+  {
+    "kanji": "八",
+    "meaning": "Eight",
+    "readings": [
+      "はち (hachi)"
+    ],
+    "examples": [
+      {
+        "jp": "八日（ようか）",
+        "en": "Eighth day"
+      },
+      {
+        "jp": "八時（はちじ）",
+        "en": "Eight o’clock"
+      }
+    ]
+  },
+  {
+    "kanji": "九",
+    "meaning": "Nine",
+    "readings": [
+      "きゅう (kyuu)",
+      "く (ku)"
+    ],
+    "examples": [
+      {
+        "jp": "九日（ここのか）",
+        "en": "Ninth day"
+      },
+      {
+        "jp": "九時（くじ）",
+        "en": "Nine o’clock"
+      }
+    ]
+  },
+  {
+    "kanji": "十",
+    "meaning": "Ten",
+    "readings": [
+      "じゅう (juu)"
+    ],
+    "examples": [
+      {
+        "jp": "十日（とおか）",
+        "en": "Tenth day"
+      },
+      {
+        "jp": "十分（じゅうぶん）",
+        "en": "Enough"
+      }
+    ]
+  },
+  {
+    "kanji": "百",
+    "meaning": "Hundred",
+    "readings": [
+      "ひゃく (hyaku)"
+    ],
+    "examples": [
+      {
+        "jp": "百円（ひゃくえん）",
+        "en": "100 yen"
+      },
+      {
+        "jp": "三百（さんびゃく）",
+        "en": "300"
+      }
+    ]
+  },
+  {
+    "kanji": "千",
+    "meaning": "Thousand",
+    "readings": [
+      "せん (sen)"
+    ],
+    "examples": [
+      {
+        "jp": "千円（せんえん）",
+        "en": "1000 yen"
+      },
+      {
+        "jp": "二千（にせん）",
+        "en": "2000"
+      }
+    ]
+  },
+  {
+    "kanji": "万",
+    "meaning": "Ten thousand",
+    "readings": [
+      "まん (man)"
+    ],
+    "examples": [
+      {
+        "jp": "一万（いちまん）",
+        "en": "10000"
+      },
+      {
+        "jp": "十万（じゅうまん）",
+        "en": "100000"
+      }
+    ]
+  },
+  {
+    "kanji": "円",
+    "meaning": "Yen / Circle",
+    "readings": [
+      "えん (en)"
+    ],
+    "examples": [
+      {
+        "jp": "百円（ひゃくえん）",
+        "en": "100 yen"
+      },
+      {
+        "jp": "円高（えんだか）",
+        "en": "Strong yen"
+      }
+    ]
+  },
+  {
+    "kanji": "人",
+    "meaning": "Person",
+    "readings": [
+      "ひと (hito)",
+      "ジン (jin)",
+      "ニン (nin)"
+    ],
+    "examples": [
+      {
+        "jp": "日本人（にほんじん）",
+        "en": "Japanese person"
+      },
+      {
+        "jp": "三人（さんにん）",
+        "en": "Three people"
+      }
+    ]
+  },
+  {
+    "kanji": "口",
+    "meaning": "Mouth",
+    "readings": [
+      "くち (kuchi)",
+      "コウ (kou)"
+    ],
+    "examples": [
+      {
+        "jp": "入口（いりぐち）",
+        "en": "Entrance"
+      },
+      {
+        "jp": "出口（でぐち）",
+        "en": "Exit"
+      }
+    ]
+  },
+  {
+    "kanji": "目",
+    "meaning": "Eye",
+    "readings": [
+      "め (me)",
+      "モク (moku)"
+    ],
+    "examples": [
+      {
+        "jp": "目（め）",
+        "en": "Eye"
+      },
+      {
+        "jp": "目的（もくてき）",
+        "en": "Purpose"
+      }
+    ]
+  },
+  {
+    "kanji": "耳",
+    "meaning": "Ear",
+    "readings": [
+      "みみ (mimi)"
+    ],
+    "examples": [
+      {
+        "jp": "耳（みみ）",
+        "en": "Ear"
+      },
+      {
+        "jp": "耳元（みみもと）",
+        "en": "Near ear"
+      }
+    ]
+  },
+  {
+    "kanji": "手",
+    "meaning": "Hand",
+    "readings": [
+      "て (te)",
+      "シュ (shu)"
+    ],
+    "examples": [
+      {
+        "jp": "手（て）",
+        "en": "Hand"
+      },
+      {
+        "jp": "上手（じょうず）",
+        "en": "Skillful"
+      }
+    ]
+  },
+  {
+    "kanji": "足",
+    "meaning": "Foot / Leg",
+    "readings": [
+      "あし (ashi)",
+      "ソク (soku)"
+    ],
+    "examples": [
+      {
+        "jp": "足（あし）",
+        "en": "Foot"
+      },
+      {
+        "jp": "足りる（たりる）",
+        "en": "To be enough"
+      }
+    ]
+  },
+  {
+    "kanji": "力",
+    "meaning": "Power",
+    "readings": [
+      "ちから (chikara)",
+      "リョク (ryoku)"
+    ],
+    "examples": [
+      {
+        "jp": "力（ちから）",
+        "en": "Strength"
+      },
+      {
+        "jp": "力強い（ちからづよい）",
+        "en": "Strong"
+      }
+    ]
+  },
+  {
+    "kanji": "女",
+    "meaning": "Woman",
+    "readings": [
+      "おんな (onna)",
+      "ジョ (jo)"
+    ],
+    "examples": [
+      {
+        "jp": "女（おんな）",
+        "en": "Woman"
+      },
+      {
+        "jp": "女の子（おんなのこ）",
+        "en": "Girl"
+      }
+    ]
+  },
+  {
+    "kanji": "男",
+    "meaning": "Man",
+    "readings": [
+      "おとこ (otoko)",
+      "ダン (dan)"
+    ],
+    "examples": [
+      {
+        "jp": "男（おとこ）",
+        "en": "Man"
+      },
+      {
+        "jp": "男の子（おとこのこ）",
+        "en": "Boy"
+      }
+    ]
+  },
+  {
+    "kanji": "子",
+    "meaning": "Child",
+    "readings": [
+      "こ (ko)",
+      "シ (shi)"
+    ],
+    "examples": [
+      {
+        "jp": "子供（こども）",
+        "en": "Child"
+      },
+      {
+        "jp": "女の子（おんなのこ）",
+        "en": "Girl"
+      }
+    ]
+  },
+  {
+    "kanji": "学",
+    "meaning": "Study",
+    "readings": [
+      "ガク (gaku)"
+    ],
+    "examples": [
+      {
+        "jp": "学校（がっこう）",
+        "en": "School"
+      },
+      {
+        "jp": "学生（がくせい）",
+        "en": "Student"
+      }
+    ]
+  },
+  {
+    "kanji": "校",
+    "meaning": "School",
+    "readings": [
+      "コウ (kou)"
+    ],
+    "examples": [
+      {
+        "jp": "学校（がっこう）",
+        "en": "School"
+      },
+      {
+        "jp": "校長（こうちょう）",
+        "en": "Principal"
+      }
+    ]
+  },
+  {
+    "kanji": "先",
+    "meaning": "Previous / Ahead",
+    "readings": [
+      "さき (saki)",
+      "セン (sen)"
+    ],
+    "examples": [
+      {
+        "jp": "先生（せんせい）",
+        "en": "Teacher"
+      },
+      {
+        "jp": "先週（せんしゅう）",
+        "en": "Last week"
+      }
+    ]
+  },
+  {
+    "kanji": "生",
+    "meaning": "Life / Birth",
+    "readings": [
+      "いきる (ikiru)",
+      "セイ (sei)"
+    ],
+    "examples": [
+      {
+        "jp": "学生（がくせい）",
+        "en": "Student"
+      },
+      {
+        "jp": "生きる（いきる）",
+        "en": "To live"
+      }
+    ]
+  },
+  {
+    "kanji": "月",
+    "meaning": "Moon / Month",
+    "readings": [
+      "つき (tsuki)",
+      "ゲツ (getsu)",
+      "ガツ (gatsu)"
+    ],
+    "examples": [
+      {
+        "jp": "月曜日（げつようび）",
+        "en": "Monday"
+      },
+      {
+        "jp": "一ヶ月（いっかげつ）",
+        "en": "One month"
+      }
+    ]
+  },
+  {
+    "kanji": "火",
+    "meaning": "Fire",
+    "readings": [
+      "ひ (hi)",
+      "カ (ka)"
+    ],
+    "examples": [
+      {
+        "jp": "火曜日（かようび）",
+        "en": "Tuesday"
+      },
+      {
+        "jp": "火山（かざん）",
+        "en": "Volcano"
+      }
+    ]
+  },
+  {
+    "kanji": "水",
+    "meaning": "Water",
+    "readings": [
+      "みず (mizu)",
+      "スイ (sui)"
+    ],
+    "examples": [
+      {
+        "jp": "水（みず）",
+        "en": "Water"
+      },
+      {
+        "jp": "水曜日（すいようび）",
+        "en": "Wednesday"
+      }
+    ]
+  },
+  {
+    "kanji": "木",
+    "meaning": "Tree / Wood",
+    "readings": [
+      "き (ki)",
+      "モク (moku)"
+    ],
+    "examples": [
+      {
+        "jp": "木（き）",
+        "en": "Tree"
+      },
+      {
+        "jp": "木曜日（もくようび）",
+        "en": "Thursday"
+      }
+    ]
+  },
+  {
+    "kanji": "金",
+    "meaning": "Gold / Money",
+    "readings": [
+      "かね (kane)",
+      "キン (kin)"
+    ],
+    "examples": [
+      {
+        "jp": "お金（おかね）",
+        "en": "Money"
+      },
+      {
+        "jp": "金曜日（きんようび）",
+        "en": "Friday"
+      }
+    ]
+  },
+  {
+    "kanji": "土",
+    "meaning": "Earth / Soil",
+    "readings": [
+      "つち (tsuchi)",
+      "ド (do)"
+    ],
+    "examples": [
+      {
+        "jp": "土（つち）",
+        "en": "Soil"
+      },
+      {
+        "jp": "土曜日（どようび）",
+        "en": "Saturday"
+      }
+    ]
+  },
+  {
+    "kanji": "山",
+    "meaning": "Mountain",
+    "readings": [
+      "やま (yama)",
+      "サン (san)"
+    ],
+    "examples": [
+      {
+        "jp": "山（やま）",
+        "en": "Mountain"
+      },
+      {
+        "jp": "富士山（ふじさん）",
+        "en": "Mt. Fuji"
+      }
+    ]
+  },
+  {
+    "kanji": "川",
+    "meaning": "River",
+    "readings": [
+      "かわ (kawa)",
+      "セン (sen)"
+    ],
+    "examples": [
+      {
+        "jp": "川（かわ）",
+        "en": "River"
+      },
+      {
+        "jp": "山川（やまかわ）",
+        "en": "Mountains and rivers"
+      }
+    ]
+  },
+  {
+    "kanji": "田",
+    "meaning": "Rice field",
+    "readings": [
+      "た (ta)",
+      "デン (den)"
+    ],
+    "examples": [
+      {
+        "jp": "田んぼ（たんぼ）",
+        "en": "Rice field"
+      },
+      {
+        "jp": "山田（やまだ）",
+        "en": "Yamada"
+      }
+    ]
+  },
+  {
+    "kanji": "空",
+    "meaning": "Sky / Empty",
+    "readings": [
+      "そら (sora)",
+      "クウ (kuu)"
+    ],
+    "examples": [
+      {
+        "jp": "空（そら）",
+        "en": "Sky"
+      },
+      {
+        "jp": "空気（くうき）",
+        "en": "Air"
+      }
+    ]
+  },
+  {
+    "kanji": "天",
+    "meaning": "Heaven / Sky",
+    "readings": [
+      "テン (ten)"
+    ],
+    "examples": [
+      {
+        "jp": "天気（てんき）",
+        "en": "Weather"
+      },
+      {
+        "jp": "天国（てんごく）",
+        "en": "Heaven"
+      }
+    ]
+  },
+  {
+    "kanji": "雨",
+    "meaning": "Rain",
+    "readings": [
+      "あめ (ame)",
+      "ウ (u)"
+    ],
+    "examples": [
+      {
+        "jp": "雨（あめ）",
+        "en": "Rain"
+      },
+      {
+        "jp": "大雨（おおあめ）",
+        "en": "Heavy rain"
+      }
+    ]
+  },
+  {
+    "kanji": "雪",
+    "meaning": "Snow",
+    "readings": [
+      "ゆき (yuki)",
+      "セツ (setsu)"
+    ],
+    "examples": [
+      {
+        "jp": "雪（ゆき）",
+        "en": "Snow"
+      },
+      {
+        "jp": "大雪（おおゆき）",
+        "en": "Heavy snow"
+      }
+    ]
+  },
+  {
+    "kanji": "風",
+    "meaning": "Wind",
+    "readings": [
+      "かぜ (kaze)",
+      "フウ (fuu)"
+    ],
+    "examples": [
+      {
+        "jp": "風（かぜ）",
+        "en": "Wind"
+      },
+      {
+        "jp": "台風（たいふう）",
+        "en": "Typhoon"
+      }
+    ]
+  },
+  {
+    "kanji": "花",
+    "meaning": "Flower",
+    "readings": [
+      "はな (hana)",
+      "カ (ka)"
+    ],
+    "examples": [
+      {
+        "jp": "花（はな）",
+        "en": "Flower"
+      },
+      {
+        "jp": "花見（はなみ）",
+        "en": "Flower viewing"
+      }
+    ]
+  },
+  {
+    "kanji": "草",
+    "meaning": "Grass",
+    "readings": [
+      "くさ (kusa)",
+      "ソウ (sou)"
+    ],
+    "examples": [
+      {
+        "jp": "草（くさ）",
+        "en": "Grass"
+      },
+      {
+        "jp": "草原（そうげん）",
+        "en": "Grassland"
+      }
+    ]
+  },
+  {
+    "kanji": "虫",
+    "meaning": "Insect",
+    "readings": [
+      "むし (mushi)",
+      "チュウ (chuu)"
+    ],
+    "examples": [
+      {
+        "jp": "虫（むし）",
+        "en": "Insect"
+      },
+      {
+        "jp": "昆虫（こんちゅう）",
+        "en": "Insect"
+      }
+    ]
+  },
+  {
+    "kanji": "犬",
+    "meaning": "Dog",
+    "readings": [
+      "いぬ (inu)",
+      "ケン (ken)"
+    ],
+    "examples": [
+      {
+        "jp": "犬（いぬ）",
+        "en": "Dog"
+      },
+      {
+        "jp": "子犬（こいぬ）",
+        "en": "Puppy"
+      }
+    ]
+  },
+  {
+    "kanji": "猫",
+    "meaning": "Cat",
+    "readings": [
+      "ねこ (neko)"
+    ],
+    "examples": [
+      {
+        "jp": "猫（ねこ）",
+        "en": "Cat"
+      },
+      {
+        "jp": "黒猫（くろねこ）",
+        "en": "Black cat"
+      }
+    ]
+  },
+  {
+    "kanji": "魚",
+    "meaning": "Fish",
+    "readings": [
+      "さかな (sakana)",
+      "ギョ (gyo)"
+    ],
+    "examples": [
+      {
+        "jp": "魚（さかな）",
+        "en": "Fish"
+      },
+      {
+        "jp": "金魚（きんぎょ）",
+        "en": "Goldfish"
+      }
+    ]
+  },
+  {
+    "kanji": "鳥",
+    "meaning": "Bird",
+    "readings": [
+      "とり (tori)",
+      "チョウ (chou)"
+    ],
+    "examples": [
+      {
+        "jp": "鳥（とり）",
+        "en": "Bird"
+      },
+      {
+        "jp": "小鳥（ことり）",
+        "en": "Small bird"
+      }
+    ]
+  },
+  {
+    "kanji": "牛",
+    "meaning": "Cow",
+    "readings": [
+      "うし (ushi)",
+      "ギュウ (gyuu)"
+    ],
+    "examples": [
+      {
+        "jp": "牛（うし）",
+        "en": "Cow"
+      },
+      {
+        "jp": "牛肉（ぎゅうにく）",
+        "en": "Beef"
+      }
+    ]
+  },
+  {
+    "kanji": "馬",
+    "meaning": "Horse",
+    "readings": [
+      "うま (uma)",
+      "バ (ba)"
+    ],
+    "examples": [
+      {
+        "jp": "馬（うま）",
+        "en": "Horse"
+      },
+      {
+        "jp": "乗馬（じょうば）",
+        "en": "Horse riding"
+      }
+    ]
+  },
+  {
+    "kanji": "電",
+    "meaning": "Electricity",
+    "readings": [
+      "デン (den)"
+    ],
+    "examples": [
+      {
+        "jp": "電気（でんき）",
+        "en": "Electricity"
+      },
+      {
+        "jp": "電話（でんわ）",
+        "en": "Telephone"
+      }
+    ]
+  },
+  {
+    "kanji": "車",
+    "meaning": "Car / Vehicle",
+    "readings": [
+      "くるま (kuruma)",
+      "シャ (sha)"
+    ],
+    "examples": [
+      {
+        "jp": "車（くるま）",
+        "en": "Car"
+      },
+      {
+        "jp": "電車（でんしゃ）",
+        "en": "Train"
+      }
+    ]
+  },
+  {
+    "kanji": "食",
+    "meaning": "Eat",
+    "readings": [
+      "たべる (taberu)",
+      "ショク (shoku)"
+    ],
+    "examples": [
+      {
+        "jp": "食べる（たべる）",
+        "en": "To eat"
+      },
+      {
+        "jp": "食事（しょくじ）",
+        "en": "Meal"
+      }
+    ]
+  },
+  {
+    "kanji": "飲",
+    "meaning": "Drink",
+    "readings": [
+      "のむ (nomu)",
+      "イン (in)"
+    ],
+    "examples": [
+      {
+        "jp": "飲む（のむ）",
+        "en": "To drink"
+      },
+      {
+        "jp": "飲み物（のみもの）",
+        "en": "Drink"
+      }
+    ]
+  },
+  {
+    "kanji": "見",
+    "meaning": "See",
+    "readings": [
+      "みる (miru)",
+      "ケン (ken)"
+    ],
+    "examples": [
+      {
+        "jp": "見る（みる）",
+        "en": "To see"
+      },
+      {
+        "jp": "見学（けんがく）",
+        "en": "Study visit"
+      }
+    ]
+  },
+  {
+    "kanji": "行",
+    "meaning": "Go",
+    "readings": [
+      "いく (iku)",
+      "コウ (kou)"
+    ],
+    "examples": [
+      {
+        "jp": "行く（いく）",
+        "en": "To go"
+      },
+      {
+        "jp": "銀行（ぎんこう）",
+        "en": "Bank"
+      }
+    ]
+  },
+  {
+    "kanji": "来",
+    "meaning": "Come",
+    "readings": [
+      "くる (kuru)",
+      "ライ (rai)"
+    ],
+    "examples": [
+      {
+        "jp": "来る（くる）",
+        "en": "To come"
+      },
+      {
+        "jp": "来週（らいしゅう）",
+        "en": "Next week"
+      }
+    ]
+  },
+  {
+    "kanji": "帰",
+    "meaning": "Return",
+    "readings": [
+      "かえる (kaeru)",
+      "キ (ki)"
+    ],
+    "examples": [
+      {
+        "jp": "帰る（かえる）",
+        "en": "To return"
+      },
+      {
+        "jp": "帰国（きこく）",
+        "en": "Return to country"
+      }
+    ]
+  },
+  {
+    "kanji": "話",
+    "meaning": "Speak / Talk",
+    "readings": [
+      "はなす (hanasu)",
+      "ワ (wa)"
+    ],
+    "examples": [
+      {
+        "jp": "話す（はなす）",
+        "en": "To speak"
+      },
+      {
+        "jp": "電話（でんわ）",
+        "en": "Telephone"
+      }
+    ]
+  },
+  {
+    "kanji": "読",
+    "meaning": "Read",
+    "readings": [
+      "よむ (yomu)",
+      "ドク (doku)"
+    ],
+    "examples": [
+      {
+        "jp": "読む（よむ）",
+        "en": "To read"
+      },
+      {
+        "jp": "読書（どくしょ）",
+        "en": "Reading"
+      }
+    ]
+  },
+  {
+    "kanji": "書",
+    "meaning": "Write",
+    "readings": [
+      "かく (kaku)",
+      "ショ (sho)"
+    ],
+    "examples": [
+      {
+        "jp": "書く（かく）",
+        "en": "To write"
+      },
+      {
+        "jp": "書店（しょてん）",
+        "en": "Bookstore"
+      }
+    ]
+  },
+  {
+    "kanji": "聞",
+    "meaning": "Listen / Ask",
+    "readings": [
+      "きく (kiku)",
+      "ブン (bun)"
+    ],
+    "examples": [
+      {
+        "jp": "聞く（きく）",
+        "en": "To listen"
+      },
+      {
+        "jp": "新聞（しんぶん）",
+        "en": "Newspaper"
+      }
+    ]
+  },
+  {
+    "kanji": "買",
+    "meaning": "Buy",
+    "readings": [
+      "かう (kau)",
+      "バイ (bai)"
+    ],
+    "examples": [
+      {
+        "jp": "買う（かう）",
+        "en": "To buy"
+      },
+      {
+        "jp": "買い物（かいもの）",
+        "en": "Shopping"
+      }
+    ]
+  },
+  {
+    "kanji": "売",
+    "meaning": "Sell",
+    "readings": [
+      "うる (uru)",
+      "バイ (bai)"
+    ],
+    "examples": [
+      {
+        "jp": "売る（うる）",
+        "en": "To sell"
+      },
+      {
+        "jp": "売店（ばいてん）",
+        "en": "Shop"
+      }
+    ]
+  },
+  {
+    "kanji": "会",
+    "meaning": "Meet",
+    "readings": [
+      "あう (au)",
+      "カイ (kai)"
+    ],
+    "examples": [
+      {
+        "jp": "会う（あう）",
+        "en": "To meet"
+      },
+      {
+        "jp": "会社（かいしゃ）",
+        "en": "Company"
+      }
+    ]
+  },
+  {
+    "kanji": "社",
+    "meaning": "Company / Shrine",
+    "readings": [
+      "シャ (sha)"
+    ],
+    "examples": [
+      {
+        "jp": "会社（かいしゃ）",
+        "en": "Company"
+      },
+      {
+        "jp": "社長（しゃちょう）",
+        "en": "President"
+      }
+    ]
+  },
+  {
+    "kanji": "店",
+    "meaning": "Shop",
+    "readings": [
+      "みせ (mise)",
+      "テン (ten)"
+    ],
+    "examples": [
+      {
+        "jp": "店（みせ）",
+        "en": "Shop"
+      },
+      {
+        "jp": "店員（てんいん）",
+        "en": "Staff"
+      }
+    ]
+  },
+  {
+    "kanji": "物",
+    "meaning": "Thing",
+    "readings": [
+      "もの (mono)",
+      "ブツ (butsu)"
+    ],
+    "examples": [
+      {
+        "jp": "物（もの）",
+        "en": "Thing"
+      },
+      {
+        "jp": "買い物（かいもの）",
+        "en": "Shopping"
+      }
+    ]
+  },
+  {
+    "kanji": "時",
+    "meaning": "Time",
+    "readings": [
+      "とき (toki)",
+      "ジ (ji)"
+    ],
+    "examples": [
+      {
+        "jp": "時間（じかん）",
+        "en": "Time"
+      },
+      {
+        "jp": "何時（なんじ）",
+        "en": "What time"
+      }
+    ]
+  },
+  {
+    "kanji": "分",
+    "meaning": "Minute / Part",
+    "readings": [
+      "ふん (fun)",
+      "ブン (bun)"
+    ],
+    "examples": [
+      {
+        "jp": "十分（じゅっぷん）",
+        "en": "10 minutes"
+      },
+      {
+        "jp": "半分（はんぶん）",
+        "en": "Half"
+      }
+    ]
+  },
+  {
+    "kanji": "半",
+    "meaning": "Half",
+    "readings": [
+      "はん (han)"
+    ],
+    "examples": [
+      {
+        "jp": "三時半（さんじはん）",
+        "en": "3:30"
+      },
+      {
+        "jp": "半分（はんぶん）",
+        "en": "Half"
+      }
+    ]
+  },
+  {
+    "kanji": "今",
+    "meaning": "Now",
+    "readings": [
+      "いま (ima)",
+      "コン (kon)"
+    ],
+    "examples": [
+      {
+        "jp": "今（いま）",
+        "en": "Now"
+      },
+      {
+        "jp": "今日（きょう）",
+        "en": "Today"
+      }
+    ]
+  },
+  {
+    "kanji": "前",
+    "meaning": "Before / Front",
+    "readings": [
+      "まえ (mae)",
+      "ゼン (zen)"
+    ],
+    "examples": [
+      {
+        "jp": "前（まえ）",
+        "en": "Before"
+      },
+      {
+        "jp": "午前（ごぜん）",
+        "en": "AM"
+      }
+    ]
+  },
+  {
+    "kanji": "後",
+    "meaning": "After / Behind",
+    "readings": [
+      "あと (ato)",
+      "ゴ (go)"
+    ],
+    "examples": [
+      {
+        "jp": "後（あと）",
+        "en": "After"
+      },
+      {
+        "jp": "午後（ごご）",
+        "en": "PM"
+      }
+    ]
+  },
+  {
+    "kanji": "上",
+    "meaning": "Up / Above",
+    "readings": [
+      "うえ (ue)",
+      "ジョウ (jou)"
+    ],
+    "examples": [
+      {
+        "jp": "上（うえ）",
+        "en": "Above"
+      },
+      {
+        "jp": "上手（じょうず）",
+        "en": "Skillful"
+      }
+    ]
+  },
+  {
+    "kanji": "下",
+    "meaning": "Down / Below",
+    "readings": [
+      "した (shita)",
+      "カ (ka)"
+    ],
+    "examples": [
+      {
+        "jp": "下（した）",
+        "en": "Below"
+      },
+      {
+        "jp": "地下（ちか）",
+        "en": "Underground"
+      }
+    ]
+  },
+  {
+    "kanji": "中",
+    "meaning": "Inside / Middle",
+    "readings": [
+      "なか (naka)",
+      "チュウ (chuu)"
+    ],
+    "examples": [
+      {
+        "jp": "中（なか）",
+        "en": "Inside"
+      },
+      {
+        "jp": "中国（ちゅうごく）",
+        "en": "China"
+      }
+    ]
+  },
+  {
+    "kanji": "外",
+    "meaning": "Outside",
+    "readings": [
+      "そと (soto)",
+      "ガイ (gai)"
+    ],
+    "examples": [
+      {
+        "jp": "外（そと）",
+        "en": "Outside"
+      },
+      {
+        "jp": "外国（がいこく）",
+        "en": "Foreign country"
+      }
+    ]
+  },
+  {
+    "kanji": "左",
+    "meaning": "Left",
+    "readings": [
+      "ひだり (hidari)",
+      "サ (sa)"
+    ],
+    "examples": [
+      {
+        "jp": "左（ひだり）",
+        "en": "Left"
+      },
+      {
+        "jp": "左手（ひだりて）",
+        "en": "Left hand"
+      }
+    ]
+  },
+  {
+    "kanji": "右",
+    "meaning": "Right",
+    "readings": [
+      "みぎ (migi)",
+      "ウ (u)"
+    ],
+    "examples": [
+      {
+        "jp": "右（みぎ）",
+        "en": "Right"
+      },
+      {
+        "jp": "右手（みぎて）",
+        "en": "Right hand"
+      }
+    ]
+  },
+  {
+    "kanji": "東",
+    "meaning": "East",
+    "readings": [
+      "ひがし (higashi)",
+      "トウ (tou)"
+    ],
+    "examples": [
+      {
+        "jp": "東京（とうきょう）",
+        "en": "Tokyo"
+      },
+      {
+        "jp": "東口（ひがしぐち）",
+        "en": "East exit"
+      }
+    ]
+  },
+  {
+    "kanji": "西",
+    "meaning": "West",
+    "readings": [
+      "にし (nishi)",
+      "セイ (sei)"
+    ],
+    "examples": [
+      {
+        "jp": "西（にし）",
+        "en": "West"
+      },
+      {
+        "jp": "西口（にしぐち）",
+        "en": "West exit"
+      }
+    ]
+  },
+  {
+    "kanji": "南",
+    "meaning": "South",
+    "readings": [
+      "みなみ (minami)",
+      "ナン (nan)"
+    ],
+    "examples": [
+      {
+        "jp": "南（みなみ）",
+        "en": "South"
+      },
+      {
+        "jp": "南口（みなみぐち）",
+        "en": "South exit"
+      }
+    ]
+  },
+  {
+    "kanji": "北",
+    "meaning": "North",
+    "readings": [
+      "きた (kita)",
+      "ホク (hoku)"
+    ],
+    "examples": [
+      {
+        "jp": "北（きた）",
+        "en": "North"
+      },
+      {
+        "jp": "北海道（ほっかいどう）",
+        "en": "Hokkaido"
+      }
+    ]
+  },
+  {
+    "kanji": "高",
+    "meaning": "High / Expensive",
+    "readings": [
+      "たかい (takai)",
+      "コウ (kou)"
+    ],
+    "examples": [
+      {
+        "jp": "高い（たかい）",
+        "en": "High / Expensive"
+      },
+      {
+        "jp": "高校（こうこう）",
+        "en": "High school"
+      }
+    ]
+  },
+  {
+    "kanji": "安",
+    "meaning": "Cheap / Safe",
+    "readings": [
+      "やすい (yasui)",
+      "アン (an)"
+    ],
+    "examples": [
+      {
+        "jp": "安い（やすい）",
+        "en": "Cheap"
+      },
+      {
+        "jp": "安心（あんしん）",
+        "en": "Peace of mind"
+      }
+    ]
+  },
+  {
+    "kanji": "新",
+    "meaning": "New",
+    "readings": [
+      "あたらしい (atarashii)",
+      "シン (shin)"
+    ],
+    "examples": [
+      {
+        "jp": "新しい（あたらしい）",
+        "en": "New"
+      },
+      {
+        "jp": "新聞（しんぶん）",
+        "en": "Newspaper"
+      }
+    ]
+  },
+  {
+    "kanji": "古",
+    "meaning": "Old",
+    "readings": [
+      "ふるい (furui)",
+      "コ (ko)"
+    ],
+    "examples": [
+      {
+        "jp": "古い（ふるい）",
+        "en": "Old"
+      },
+      {
+        "jp": "古本（ふるほん）",
+        "en": "Used book"
+      }
+    ]
+  },
+  {
+    "kanji": "長",
+    "meaning": "Long",
+    "readings": [
+      "ながい (nagai)",
+      "チョウ (chou)"
+    ],
+    "examples": [
+      {
+        "jp": "長い（ながい）",
+        "en": "Long"
+      },
+      {
+        "jp": "社長（しゃちょう）",
+        "en": "Company president"
+      }
+    ]
+  },
+  {
+    "kanji": "短",
+    "meaning": "Short",
+    "readings": [
+      "みじかい (mijikai)",
+      "タン (tan)"
+    ],
+    "examples": [
+      {
+        "jp": "短い（みじかい）",
+        "en": "Short"
+      },
+      {
+        "jp": "短時間（たんじかん）",
+        "en": "Short time"
+      }
+    ]
+  },
+  {
+    "kanji": "多",
+    "meaning": "Many",
+    "readings": [
+      "おおい (ooi)",
+      "タ (ta)"
+    ],
+    "examples": [
+      {
+        "jp": "多い（おおい）",
+        "en": "Many"
+      },
+      {
+        "jp": "多分（たぶん）",
+        "en": "Probably"
+      }
+    ]
+  },
+  {
+    "kanji": "少",
+    "meaning": "Few / Little",
+    "readings": [
+      "すくない (sukunai)",
+      "ショウ (shou)"
+    ],
+    "examples": [
+      {
+        "jp": "少ない（すくない）",
+        "en": "Few"
+      },
+      {
+        "jp": "少年（しょうねん）",
+        "en": "Boy"
+      }
+    ]
+  },
+  {
+    "kanji": "大",
+    "meaning": "Big",
+    "readings": [
+      "おおきい (ookii)",
+      "ダイ (dai)"
+    ],
+    "examples": [
+      {
+        "jp": "大きい（おおきい）",
+        "en": "Big"
+      },
+      {
+        "jp": "大学（だいがく）",
+        "en": "University"
+      }
+    ]
+  },
+  {
+    "kanji": "小",
+    "meaning": "Small",
+    "readings": [
+      "ちいさい (chiisai)",
+      "ショウ (shou)"
+    ],
+    "examples": [
+      {
+        "jp": "小さい（ちいさい）",
+        "en": "Small"
+      },
+      {
+        "jp": "小学校（しょうがっこう）",
+        "en": "Elementary school"
+      }
+    ]
+  },
+  {
+    "kanji": "白",
+    "meaning": "White",
+    "readings": [
+      "しろい (shiroi)",
+      "ハク (haku)"
+    ],
+    "examples": [
+      {
+        "jp": "白い（しろい）",
+        "en": "White"
+      },
+      {
+        "jp": "白紙（はくし）",
+        "en": "Blank paper"
+      }
+    ]
+  },
+  {
+    "kanji": "黒",
+    "meaning": "Black",
+    "readings": [
+      "くろい (kuroi)",
+      "コク (koku)"
+    ],
+    "examples": [
+      {
+        "jp": "黒い（くろい）",
+        "en": "Black"
+      },
+      {
+        "jp": "黒板（こくばん）",
+        "en": "Blackboard"
+      }
+    ]
+  },
+  {
+    "kanji": "赤",
+    "meaning": "Red",
+    "readings": [
+      "あかい (akai)",
+      "セキ (seki)"
+    ],
+    "examples": [
+      {
+        "jp": "赤い（あかい）",
+        "en": "Red"
+      },
+      {
+        "jp": "赤ちゃん（あかちゃん）",
+        "en": "Baby"
+      }
+    ]
+  },
+  {
+    "kanji": "青",
+    "meaning": "Blue",
+    "readings": [
+      "あおい (aoi)",
+      "セイ (sei)"
+    ],
+    "examples": [
+      {
+        "jp": "青い（あおい）",
+        "en": "Blue"
+      },
+      {
+        "jp": "青空（あおぞら）",
+        "en": "Blue sky"
+      }
+    ]
+  },
+  {
+    "kanji": "色",
+    "meaning": "Color",
+    "readings": [
+      "いろ (iro)",
+      "ショク (shoku)"
+    ],
+    "examples": [
+      {
+        "jp": "色（いろ）",
+        "en": "Color"
+      },
+      {
+        "jp": "色々（いろいろ）",
+        "en": "Various"
+      }
+    ]
+  },
+  {
+    "kanji": "好",
+    "meaning": "Like",
+    "readings": [
+      "すき (suki)",
+      "コウ (kou)"
+    ],
+    "examples": [
+      {
+        "jp": "好き（すき）",
+        "en": "Like"
+      },
+      {
+        "jp": "好きな人（すきなひと）",
+        "en": "Person you like"
+      }
+    ]
+  },
+  {
+    "kanji": "嫌",
+    "meaning": "Dislike",
+    "readings": [
+      "きらい (kirai)",
+      "ケン (ken)"
+    ],
+    "examples": [
+      {
+        "jp": "嫌い（きらい）",
+        "en": "Dislike"
+      },
+      {
+        "jp": "嫌なこと（いやなこと）",
+        "en": "Unpleasant thing"
+      }
+    ]
+  },
+  {
+    "kanji": "元",
+    "meaning": "Origin / Former",
+    "readings": [
+      "げん (gen)",
+      "もと (moto)"
+    ],
+    "examples": [
+      {
+        "jp": "元気（げんき）",
+        "en": "Healthy"
+      },
+      {
+        "jp": "元日（がんじつ）",
+        "en": "New Year’s Day"
+      }
+    ]
+  },
+  {
+    "kanji": "気",
+    "meaning": "Spirit / Energy",
+    "readings": [
+      "き (ki)"
+    ],
+    "examples": [
+      {
+        "jp": "元気（げんき）",
+        "en": "Energy"
+      },
+      {
+        "jp": "天気（てんき）",
+        "en": "Weather"
+      }
+    ]
+  },
+  {
+    "kanji": "病",
+    "meaning": "Sick / Illness",
+    "readings": [
+      "びょう (byou)"
+    ],
+    "examples": [
+      {
+        "jp": "病気（びょうき）",
+        "en": "Illness"
+      },
+      {
+        "jp": "病院（びょういん）",
+        "en": "Hospital"
+      }
+    ]
+  },
+  {
+    "kanji": "医",
+    "meaning": "Doctor / Medicine",
+    "readings": [
+      "い (i)"
+    ],
+    "examples": [
+      {
+        "jp": "医者（いしゃ）",
+        "en": "Doctor"
+      },
+      {
+        "jp": "医学（いがく）",
+        "en": "Medical science"
+      }
+    ]
+  },
+  {
+    "kanji": "駅",
+    "meaning": "Station",
+    "readings": [
+      "えき (eki)"
+    ],
+    "examples": [
+      {
+        "jp": "駅（えき）",
+        "en": "Station"
+      },
+      {
+        "jp": "東京駅（とうきょうえき）",
+        "en": "Tokyo Station"
+      }
+    ]
+  },
+  {
+    "kanji": "道",
+    "meaning": "Road / Way",
+    "readings": [
+      "みち (michi)",
+      "ドウ (dou)"
+    ],
+    "examples": [
+      {
+        "jp": "道（みち）",
+        "en": "Road"
+      },
+      {
+        "jp": "北海道（ほっかいどう）",
+        "en": "Hokkaido"
+      }
+    ]
+  },
+  {
+    "kanji": "国",
+    "meaning": "Country",
+    "readings": [
+      "くに (kuni)",
+      "コク (koku)"
+    ],
+    "examples": [
+      {
+        "jp": "国（くに）",
+        "en": "Country"
+      },
+      {
+        "jp": "外国（がいこく）",
+        "en": "Foreign country"
+      }
+    ]
+  },
+  {
+    "kanji": "家",
+    "meaning": "House / Home",
+    "readings": [
+      "いえ (ie)",
+      "カ (ka)"
+    ],
+    "examples": [
+      {
+        "jp": "家（いえ）",
+        "en": "House"
+      },
+      {
+        "jp": "家族（かぞく）",
+        "en": "Family"
+      }
+    ]
+  },
+  {
+    "kanji": "室",
+    "meaning": "Room",
+    "readings": [
+      "しつ (shitsu)"
+    ],
+    "examples": [
+      {
+        "jp": "教室（きょうしつ）",
+        "en": "Classroom"
+      },
+      {
+        "jp": "会議室（かいぎしつ）",
+        "en": "Meeting room"
+      }
+    ]
+  },
+  {
+    "kanji": "名",
+    "meaning": "Name",
+    "readings": [
+      "な (na)",
+      "メイ (mei)"
+    ],
+    "examples": [
+      {
+        "jp": "名前（なまえ）",
+        "en": "Name"
+      },
+      {
+        "jp": "有名（ゆうめい）",
+        "en": "Famous"
+      }
+    ]
+  },
+  {
+    "kanji": "字",
+    "meaning": "Character / Letter",
+    "readings": [
+      "じ (ji)"
+    ],
+    "examples": [
+      {
+        "jp": "文字（もじ）",
+        "en": "Character"
+      },
+      {
+        "jp": "漢字（かんじ）",
+        "en": "Kanji"
+      }
+    ]
+  },
+  {
+    "kanji": "語",
+    "meaning": "Language",
+    "readings": [
+      "ご (go)"
+    ],
+    "examples": [
+      {
+        "jp": "日本語（にほんご）",
+        "en": "Japanese"
+      },
+      {
+        "jp": "英語（えいご）",
+        "en": "English"
+      }
+    ]
+  },
+  {
+    "kanji": "文",
+    "meaning": "Sentence / Writing",
+    "readings": [
+      "ぶん (bun)"
+    ],
+    "examples": [
+      {
+        "jp": "文章（ぶんしょう）",
+        "en": "Sentence / Text"
+      },
+      {
+        "jp": "文法（ぶんぽう）",
+        "en": "Grammar"
+      }
+    ]
+  },
+  {
+    "kanji": "休",
+    "meaning": "Rest",
+    "readings": [
+      "やすむ (yasumu)",
+      "キュウ (kyuu)"
+    ],
+    "examples": [
+      {
+        "jp": "休む（やすむ）",
+        "en": "Rest"
+      },
+      {
+        "jp": "休日（きゅうじつ）",
+        "en": "Holiday"
+      }
+    ]
+  },
+  {
+    "kanji": "何",
+    "meaning": "What",
+    "readings": [
+      "なに (nani)",
+      "なん (nan)"
+    ],
+    "examples": [
+      {
+        "jp": "何（なに）",
+        "en": "What"
+      },
+      {
+        "jp": "何時（なんじ）",
+        "en": "What time"
+      }
+    ]
+  },
+  {
+    "kanji": "毎",
+    "meaning": "Every",
+    "readings": [
+      "まい (mai)"
+    ],
+    "examples": [
+      {
+        "jp": "毎日（まいにち）",
+        "en": "Every day"
+      },
+      {
+        "jp": "毎朝（まいあさ）",
+        "en": "Every morning"
+      }
+    ]
+  },
+  {
+    "kanji": "週",
+    "meaning": "Week",
+    "readings": [
+      "シュウ (shuu)"
+    ],
+    "examples": [
+      {
+        "jp": "今週（こんしゅう）",
+        "en": "This week"
+      },
+      {
+        "jp": "来週（らいしゅう）",
+        "en": "Next week"
+      }
+    ]
+  },
+  {
+    "kanji": "年",
+    "meaning": "Year",
+    "readings": [
+      "とし (toshi)",
+      "ネン (nen)"
+    ],
+    "examples": [
+      {
+        "jp": "今年（ことし）",
+        "en": "This year"
+      },
+      {
+        "jp": "来年（らいねん）",
+        "en": "Next year"
+      }
+    ]
+  },
+  {
+    "kanji": "午",
+    "meaning": "Noon",
+    "readings": [
+      "ゴ (go)"
+    ],
+    "examples": [
+      {
+        "jp": "午前（ごぜん）",
+        "en": "AM"
+      },
+      {
+        "jp": "午後（ごご）",
+        "en": "PM"
+      }
+    ]
+  },
+  {
+    "kanji": "間",
+    "meaning": "Interval / Between",
+    "readings": [
+      "あいだ (aida)",
+      "カン (kan)"
+    ],
+    "examples": [
+      {
+        "jp": "時間（じかん）",
+        "en": "Time"
+      },
+      {
+        "jp": "一週間（いっしゅうかん）",
+        "en": "One week"
+      }
+    ]
+  },
+  {
+    "kanji": "母",
+    "meaning": "Mother",
+    "readings": [
+      "はは (haha)",
+      "ボ (bo)"
+    ],
+    "examples": [
+      {
+        "jp": "母（はは）",
+        "en": "Mother"
+      },
+      {
+        "jp": "母国（ぼこく）",
+        "en": "Mother country"
+      }
+    ]
+  },
+  {
+    "kanji": "父",
+    "meaning": "Father",
+    "readings": [
+      "ちち (chichi)",
+      "フ (fu)"
+    ],
+    "examples": [
+      {
+        "jp": "父（ちち）",
+        "en": "Father"
+      },
+      {
+        "jp": "父母（ふぼ）",
+        "en": "Father and mother"
+      }
+    ]
+  }
+];
+
+// State
+let deck = [...CARDS];
+let idx = 0;
+let flipped = false;
+let score = { again: 0, good: 0, easy: 0 };
+let speechAvail = 'speechSynthesis' in window;
+
+// Petals
+function spawnPetals() {
+  const container = document.getElementById('petals');
+  const colors = ['#f4a0b8','#e06080','#f8c8d4','#d04060','#fbd0dc'];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'petal';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.animationDuration = (6 + Math.random() * 10) + 's';
+    p.style.animationDelay = (Math.random() * 12) + 's';
+    p.style.background = `radial-gradient(ellipse, ${colors[Math.floor(Math.random()*colors.length)]} 30%, transparent 100%)`;
+    p.style.width = (10 + Math.random() * 12) + 'px';
+    p.style.height = (7 + Math.random() * 8) + 'px';
+    p.style.transform = `rotate(${Math.random()*360}deg)`;
+    container.appendChild(p);
+  }
+}
+spawnPetals();
+
+// Speech
+function speakText(text, e) {
+  if (e) e.stopPropagation();
+  if (!speechAvail) { alert('Your browser does not support text-to-speech.'); return; }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'ja-JP';
+  utter.rate = 0.85;
+  utter.pitch = 1;
+
+  // Try to pick a Japanese voice
+  const voices = window.speechSynthesis.getVoices();
+  const jpVoice = voices.find(v => v.lang.startsWith('ja'));
+  if (jpVoice) utter.voice = jpVoice;
+
+  window.speechSynthesis.speak(utter);
+  const btn = document.getElementById('soundBtn');
+  if (btn) { btn.classList.add('speaking'); setTimeout(() => btn.classList.remove('speaking'), 400); }
+}
+
+// Shuffle
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// Render
+function render() {
+  const app = document.getElementById('app');
+  if (idx >= deck.length) { renderDone(app); return; }
+  const c = deck[idx];
+  const total = deck.length;
+  const done = score.again + score.good + score.easy;
+  const pct = Math.round((done / total) * 100);
+
+  // Category label for hanko
+  const nums = '一二三四五六七八九十';
+  const isNum = nums.includes(c.kanji) || c.kanji === '日';
+  const hankoLabel = isNum ? '数字' : '身体';
+
+  app.innerHTML = `
+    <div class="progress-wrap">
+      <div class="progress-label"><span>進捗 Progress</span><span>${done} / ${total}</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box"><div class="stat-num" style="color:#c0392b">${score.again}</div><div class="stat-lbl">Again</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:#1a6b5a">${score.good}</div><div class="stat-lbl">Good</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:#2c3e7a">${score.easy}</div><div class="stat-lbl">Easy</div></div>
+      <div class="stat-box"><div class="stat-num">${total - done}</div><div class="stat-lbl">Left</div></div>
+    </div>
+
+    <div class="scene" id="scene" onclick="toggleFlip()">
+      <div class="card${flipped ? ' flipped' : ''}" id="card">
+
+        <div class="face face-front">
+          <div class="hanko">${hankoLabel}</div>
+          <div class="card-num">${idx + 1} / ${total}</div>
+          <div class="kanji-display">${c.kanji}</div>
+          <div class="tap-hint">▽ tap to reveal ▽</div>
+          <button class="sound-btn" id="soundBtn" onclick="speakText('${c.kanji}', event)" title="Pronounce">♪</button>
+        </div>
+
+        <div class="face face-back">
+          <div class="card-num">${idx + 1} / ${total}</div>
+          <div class="back-kanji-small">${c.kanji}</div>
+          <div class="back-meaning">${c.meaning}</div>
+          <div class="divider-line"></div>
+          <div class="readings-wrap">
+            ${c.readings.map(r => `<span class="reading-badge">${r}</span>`).join('')}
+          </div>
+          <div class="divider-line"></div>
+          <div class="examples-list">
+            ${c.examples.map(e => `
+              <div class="ex-row">
+                <span class="ex-jp">${e.jp}</span>
+                <span class="ex-en">${e.en}</span>
+              </div>
+            `).join('')}
+          </div>
+          <button class="sound-btn" style="border-color:rgba(46,184,154,0.4);background:rgba(46,184,154,0.1);color:#2eb89a;" onclick="speakText('${c.kanji}', event)" title="Pronounce">♪</button>
+        </div>
+
+      </div>
+    </div>
+
+    ${flipped ? `
+    <div class="actions">
+      <button class="rate-btn btn-again" onclick="rate('again')">もう一度<span>Again</span></button>
+      <button class="rate-btn btn-good"  onclick="rate('good')">覚えた<span>Good</span></button>
+      <button class="rate-btn btn-easy"  onclick="rate('easy')">簡単！<span>Easy</span></button>
+    </div>` : `<div style="height:60px"></div>`}
+
+    <div class="nav">
+      <button class="nav-btn" onclick="prev()">← 前へ Prev</button>
+      <button class="nav-btn" onclick="next()">次へ Next →</button>
+    </div>
+    <button class="shuffle-btn" onclick="shuffleDeck()">🀄 シャッフル Shuffle Deck</button>
+    ${!speechAvail ? '<p class="sound-note">⚠ Text-to-speech not available in this browser</p>' : ''}
+  `;
+
+  // Auto-load voices on first render
+  if (speechAvail) window.speechSynthesis.getVoices();
+}
+
+function renderDone(app) {
+  app.innerHTML = `
+    <div class="done-screen">
+      <div class="done-kanji">完</div>
+      <div class="done-title">Session Complete!</div>
+      <div class="done-sub">
+        Good: <strong>${score.good}</strong> &nbsp;·&nbsp;
+        Easy: <strong>${score.easy}</strong> &nbsp;·&nbsp;
+        Again: <strong>${score.again}</strong><br><br>
+        おめでとうございます！<br>
+        <span style="font-size:12px;color:#7a5a30">Well done on completing this deck!</span>
+      </div>
+      <button class="restart-btn" onclick="restart()">もう一度 · Restart</button>
+    </div>
+  `;
+}
+
+function toggleFlip() {
+  if (!flipped) {
+    // Speak on flip reveal
+    if (speechAvail) speakText(deck[idx].kanji, null);
+  }
+  flipped = !flipped;
+  render();
+}
+
+function rate(type) {
+  // Play tone via Web Audio
+  playTone(type);
+  score[type]++;
+  idx++;
+  flipped = false;
+  render();
+}
+
+function next() { if (idx < deck.length - 1) { idx++; flipped = false; render(); } }
+function prev() { if (idx > 0) { idx--; flipped = false; render(); } }
+function shuffleDeck() { shuffle(deck); idx = 0; flipped = false; render(); }
+function restart() { deck = [...CARDS]; idx = 0; flipped = false; score = { again:0, good:0, easy:0 }; render(); }
+
+// Web Audio tones
+function playTone(type) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+
+    if (type === 'again') {
+      osc.frequency.setValueAtTime(280, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(220, ctx.currentTime + 0.3);
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.start(); osc.stop(ctx.currentTime + 0.35);
+    } else if (type === 'good') {
+      osc.frequency.setValueAtTime(520, ctx.currentTime);
+      osc.frequency.setValueAtTime(660, ctx.currentTime + 0.1);
+      osc.type = 'triangle';
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      osc.start(); osc.stop(ctx.currentTime + 0.4);
+    } else if (type === 'easy') {
+      // Little jingle — 3 notes
+      [523, 659, 784].forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.1);
+        g.gain.setValueAtTime(0.13, ctx.currentTime + i * 0.1);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.25);
+        o.start(ctx.currentTime + i * 0.1);
+        o.stop(ctx.currentTime + i * 0.1 + 0.25);
+      });
+    }
+  } catch(e) { /* Audio not available */ }
+}
+
+// Init
+render();
+</script>
+</body>
+</html>
